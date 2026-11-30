@@ -5,7 +5,7 @@
 - O logotipo recebido em `imgs/` já está incluído em `public/imgs/logo-cubo-pe.jpeg`. Conferir a apresentação e preservar as autorizações dos materiais institucionais.
 - Conferir as informações institucionais, os canais da comunidade, as fotografias e suas autorizações. Campos vazios não viram contatos ou histórias inventados.
 - Revisar o acervo e as fontes em `docs/SOURCES.md`. O conjunto inicial é parcial.
-- Provisionar DNS e HTTPS para `cubomagicope.rojasdev.site` e definir `APP_URL=https://cubomagicope.rojasdev.site`, sem caminho. As escritas verificam a origem para proteção contra CSRF. O domínio no código não implica deploy ou certificado emitido.
+- Usar o domínio público `cubomagicope.rojasdev.cloud` e definir `APP_URL=https://cubomagicope.rojasdev.cloud`, sem caminho. As escritas verificam a origem para proteção contra CSRF.
 - Proteger o PostgreSQL, sem porta pública. Dar à aplicação uma conta exclusiva, sem privilégios de superusuário.
 - Revisar a política em `/privacidade`, os procedimentos de [dados e retenção](DATA-LIFECYCLE.md) e a rotação dos backups. O suporte confirmado é `henriquer01@rojasdev.cloud`. Nome, cidade e ID WCA são dados públicos de perfil; e-mails, sessões e links de vídeo não devem ser publicados nos resultados.
 - Não cadastrar competidores ou resultados de exemplo no banco de produção.
@@ -13,13 +13,13 @@
 ## Campeonato independente da comunidade
 
 1. O administrador concede o perfil de organizador à pessoa responsável. Um organizador só administra seus próprios eventos.
-2. O organizador cria o evento com descrição, regras e período de inscrição. Define as modalidades, os formatos, os horários de abertura e encerramento das rodadas e a exigência de vídeo.
+2. O organizador cria o evento com descrição, regras e período de inscrição. Ao adicionar uma rodada, pode escolher qualquer uma das 17 modalidades do [artigo 9b da WCA](https://www.worldcubeassociation.org/regulations.html#9b). Define o formato, os horários e a exigência de vídeo. Para cada rodada subsequente, informe o critério de avanço antes da abertura da rodada anterior e deixe tempo entre as duas para revisar e publicar os resultados.
    Enquanto o evento for um rascunho sem inscrições, envios ou resultados publicados, pode editar/excluir rodadas ou excluir o evento em **Ajustes do rascunho**. Alterações de modalidade/formato geram novos embaralhamentos. O servidor revalida os bloqueios sob lock, mesmo que a tela esteja desatualizada.
-3. O servidor gera e guarda uma série de embaralhamentos por rodada com `cubing.js`. A mesma série é compartilhada com os inscritos após a abertura. Nunca reutilize um evento de teste como evento público.
-4. O organizador abre as inscrições. Cada competidor cria sua conta e escolhe as modalidades.
-5. Durante a rodada, cada participante consulta os embaralhamentos e envia os tempos na ordem, com penalidades e link de vídeo quando exigido. Um novo envio antes do prazo substitui o anterior e exige nova revisão.
+3. O servidor gera e guarda uma série de embaralhamentos por rodada com `cubing.js`. A mesma série, acompanhada dos diagramas, fica disponível aos participantes habilitados após a abertura. Nunca reutilize um evento de teste como evento público.
+4. O organizador abre as inscrições. Cada competidor escolhe as modalidades e recebe acesso à primeira rodada de cada uma. O acesso às rodadas seguintes depende da classificação.
+5. Durante a rodada, cada participante consulta os embaralhamentos e envia os resultados na ordem, com penalidades e link de vídeo quando exigido. Um novo envio antes do prazo substitui o anterior e exige nova revisão.
 6. O organizador aprova ou rejeita os envios e registra uma justificativa quando necessário. Pode solicitar um vídeo específico conforme as regras do evento. Solicite com antecedência: o prazo final também bloqueia correções e anexos do participante.
-7. Após o prazo, o organizador resolve os envios pendentes e publica a classificação da rodada. Resultados em análise não devem ser apresentados como classificação oficial do evento.
+7. Após o prazo, o organizador resolve os envios pendentes e publica a classificação da rodada. A publicação habilita os classificados para a próxima rodada. Por posição, todos os empatados na posição de corte avançam; por resultado, o resultado de classificação deve ser estritamente melhor que o limite configurado. Quem não tem nenhuma tentativa válida não avança. Se a publicação passar do horário previsto para a próxima abertura, o site adia as rodadas restantes daquela modalidade pelo mesmo intervalo, preservando o tempo de cada rodada.
 8. O organizador encerra o evento quando todas as rodadas estiverem concluídas.
 
 Os horários são armazenados como instantes UTC e apresentados em `America/Recife`. Os eventos são online e independentes, sem homologação ou reconhecimento oficial da WCA.
@@ -30,7 +30,8 @@ Os horários são armazenados como instantes UTC e apresentados em `America/Reci
 - Em Ao5, descarta-se o melhor e o pior resultado; a média usa os três restantes. Um DNF é descartado como pior; dois ou mais tornam a média DNF.
 - Em Mo3, usam-se os três resultados. Qualquer DNF torna a média DNF.
 - A precisão é de centésimos abaixo de dez minutos. A partir desse limite, tempos individuais são truncados para segundos e médias são arredondadas para segundos, conforme a referência adotada. DNF é um estado, nunca o número zero.
-- Médias empatadas são comparadas pelo melhor tempo individual. Igualdade também no melhor tempo mantém a mesma posição.
+- Médias empatadas são comparadas pela melhor tentativa individual. Formatos de melhor tentativa usam apenas o melhor resultado para ordenar a classificação. Igualdade nos critérios mantém a mesma posição.
+- No 3x3 em Menos Movimentos, o resultado é o número de movimentos. No 3x3 com Múltiplos Cubos Vendado, a ordem considera a pontuação, o tempo e o número de cubos não resolvidos, conforme o [artigo 9f12](https://www.worldcubeassociation.org/regulations.html#9f12).
 - Consulte as referências e os testes antes de alterar estas regras. A implementação cobre os formatos e as modalidades documentados, não todo o regulamento da WCA.
 
 ## Banco, backup e restauração
@@ -43,6 +44,8 @@ pg_restore --no-owner --dbname="$DATABASE_URL" cubo-pe.backup
 ```
 
 Restaure primeiro em uma base separada e valide os dados. O volume `postgres-data` do Compose é persistente, mas não substitui backup externo. `docker compose down -v` apaga esse volume: não use em produção.
+
+Para instalar as migrações `011` e `012`, prepare a versão nova e desligue todas as instâncias antigas antes de migrar. Não volte a servir tráfego com a versão anterior depois da aplicação: ela não reconhece os critérios de avanço e pode gravar inscrições incompatíveis. Se a versão nova falhar após a migração, corrija e implante uma revisão compatível; só restaure um backup em um procedimento separado que reconcilie possíveis escritas posteriores.
 
 O volume de mídia também precisa de backup. Em Compose, `media-data` mantém arquivos em `/app/.data/media`, separados de `public`; fora de containers, configure `MEDIA_STORAGE_DIR` em um diretório persistente. O proxy deve aceitar uploads de até 101 MiB e nunca servir essa pasta diretamente.
 

@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { api, useApi } from "./api";
 import { Empty, ErrorBox, Loading, Modal, Notice } from "./ui";
+import { puzzleName, type Puzzle } from "../lib/modalities";
 import type { CubeEvent, Participant } from "./types";
-type Enrollment = Participant & { roundIds: string[] };
+type Enrollment = Participant & { puzzles: Puzzle[]; roundIds: string[] };
 export default function ParticipantsAdmin({
   event,
   onChanged,
@@ -96,7 +97,8 @@ export default function ParticipantsAdmin({
               <thead>
                 <tr>
                   <th>Participante</th>
-                  <th>Rodadas</th>
+                  <th>Modalidades inscritas</th>
+                  <th>Rodadas habilitadas</th>
                   <th>Cidade / ID WCA</th>
                   <th>Ações</th>
                 </tr>
@@ -105,10 +107,11 @@ export default function ParticipantsAdmin({
                 {resource.data.map((p) => (
                   <tr key={p.id}>
                     <th scope="row">{p.displayName}</th>
+                    <td>{p.puzzles.map(puzzle => puzzleName[puzzle]).join(", ") || "—"}</td>
                     <td>
                       {event.rounds
                         .filter((r) => p.roundIds.includes(r.id))
-                        .map((r) => r.name)
+                        .map((r) => `${r.name} (${puzzleName[r.puzzle]})`)
                         .join(", ") || "—"}
                     </td>
                     <td>
@@ -151,7 +154,7 @@ export default function ParticipantsAdmin({
                 </select>
               </label>
               <label className="field">
-                <span>Rodada em que está inscrito</span>
+                <span>Rodada em que está habilitado</span>
                 <select
                   value={selectedRound}
                   onChange={(e) => setRoundId(e.target.value)}
@@ -159,7 +162,7 @@ export default function ParticipantsAdmin({
                 >
                   {availableRounds.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name}
+                      {r.name} · {puzzleName[r.puzzle]}
                     </option>
                   ))}
                 </select>

@@ -1,3 +1,7 @@
+import type { Format, Puzzle } from "../lib/modalities";
+import type { Attempt } from "../lib/scoring";
+export type { Attempt } from "../lib/scoring";
+
 export type User = {
   id: string;
   displayName: string;
@@ -34,10 +38,6 @@ export type Algorithm = {
   imageUrl: string;
 };
 export type Content = Record<string, string>;
-export type Attempt = {
-  timeCs: number | null;
-  penalty: "NONE" | "PLUS2" | "DNF";
-};
 export type Submission = {
   id: string;
   roundId?: string;
@@ -49,7 +49,7 @@ export type Submission = {
   reviewNote?: string;
   videoRequest?: string | { message: string };
 };
-export type AdminSubmission = Submission & { revision: number };
+export type AdminSubmission = Submission & { revision: number; puzzle: Puzzle };
 export type Result = {
   id: string;
   userId: string;
@@ -64,18 +64,26 @@ export type Round = {
   id: string;
   eventId: string;
   name: string;
-  puzzle: "333" | "222" | "pyram";
-  format: "AO5" | "MO3";
+  puzzle: Puzzle;
+  format: Format;
   opensAt: string;
   closesAt: string;
   videoRequired: boolean;
   published: boolean;
+  number: number;
+  previousRoundId: string | null;
+  advancement: Advancement | null;
+  multiCubeCount: number;
+  qualification?: Qualification;
+  canSubmit?: boolean;
   scrambles?: string[];
   mySubmission?: Submission | null;
   results?: Result[];
   rankings?: Result[];
   videoRequest?: string | { message: string };
 };
+export type Advancement = { type: "RANK" | "RESULT"; value: number };
+export type Qualification = "NOT_REGISTERED" | "AWAITING_RESULTS" | "NOT_QUALIFIED" | "ELIGIBLE";
 export type Participant = {
   id: string;
   displayName: string;
@@ -93,6 +101,8 @@ export type CubeEvent = {
   status: "DRAFT" | "OPEN" | "RUNNING" | "CLOSED";
   published: boolean;
   rounds: Round[];
+  myPuzzles?: Puzzle[];
+  incompletePuzzles?: Puzzle[];
   participantCount: number;
   participants?: Participant[];
 };

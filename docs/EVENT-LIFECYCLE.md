@@ -32,8 +32,19 @@ PATCH rejeita objeto vazio, campos desconhecidos e tentativas de escrever `scram
 - As três operações exigem evento `DRAFT`, sem publicação e **sem qualquer participante, inscrição ou envio em todo o evento**. Essa restrição é deliberadamente conservadora: uma rodada ainda vazia também fica bloqueada se outra rodada já tiver inscrições.
 - Qualquer rodada publicada bloqueia as operações, mesmo que o marcador de publicação do evento esteja inconsistente. Restrições de estado/uso retornam 409; não removem inscrições ou resultados para contornar o bloqueio.
 - Transação única com lock de evento primeiro (`FOR UPDATE OF e`), seguido da rodada; exclusão de evento bloqueia todas as suas rodadas por ordem de ID. A verificação de uso ocorre dentro da transação, depois dos locks, na mesma ordem das escritas existentes em `events.ts`.
-- Alterar modalidade ou formato gera uma série nova com `generateScrambles` real, dentro dos locks. Ao5 tem cinco scrambles e Mo3 tem três. Alterações de nome, prazo ou requisito de vídeo preservam a série existente. Nenhuma resposta desta extensão divulga scrambles.
-- Auditoria (`ROUND_UPDATED`, `ROUND_DELETED`, `EVENT_DELETED`) participa da mesma transação. A exclusão utiliza as FKs existentes e só ocorre após verificar que não há dados de participação a remover. Nenhuma migração adicional é necessária.
+- Alterar modalidade, formato ou quantidade de cubos no Multi-Blind gera uma série nova com `generateScrambles`, dentro dos locks. Alterações de nome, prazo, avanço ou requisito de vídeo preservam a série existente. Nenhuma resposta desta extensão divulga scrambles.
+- Rodadas vinculadas não podem ter a modalidade trocada nem ficar com períodos sobrepostos. Para excluir uma rodada que tem sucessora, exclua primeiro a sucessora.
+- Auditoria (`ROUND_UPDATED`, `ROUND_DELETED`, `EVENT_DELETED`) participa da mesma transação. A exclusão utiliza as chaves estrangeiras e só ocorre após verificar que não há dados de participação a remover.
+
+## Inscrição e avanço
+
+`POST /api/events/:eventId/register` recebe `{ "puzzles": ["333", "pyram"] }`. A inscrição é aditiva e concede acesso à primeira rodada das modalidades selecionadas. Por compatibilidade com clientes anteriores, o servidor ainda aceita IDs de rodadas sem predecessora; não aceita IDs de rodadas com critério de avanço.
+
+Na criação de uma rodada subsequente, `advancement` descreve o requisito de entrada: `{ "type": "RANK", "value": 8 }` avança até a 8ª posição, incluindo empates; `{ "type": "RESULT", "value": 1200 }` exige resultado melhor que o limite. Para eventos de tempo, a API usa centésimos de segundo; para Menos Movimentos, usa número de movimentos. O valor em uma regra de resultado é comparado à métrica principal do formato da rodada anterior. Resultados sem tentativas válidas não avançam. As inscrições da próxima rodada são gravadas na mesma transação que publica a classificação anterior.
+
+A migração preenche as modalidades já inscritas a partir da relação anterior entre competidores e rodadas. Rodadas anteriores à migração que não tinham critério ficam independentes, preservando os acessos já concedidos. Quando houver uma inscrição parcial em rodadas antigas da mesma modalidade, o competidor pode completá-la escolhendo essa modalidade durante o prazo de inscrição.
+
+As posições são gravadas na publicação. Se uma conta for excluída, seus resultados são removidos, mas as posições dos demais participantes permanecem como publicadas. O site não refaz a lista de classificados a partir de uma exclusão de conta.
 
 ## Componente
 

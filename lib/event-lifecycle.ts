@@ -1,10 +1,10 @@
 import { audit, camel, query, transaction, type Db } from './db.ts';
-import { eventRow } from './events.ts';
+import { eventRow, roundFields } from './events.ts';
 import { generateScrambles } from './scrambles.ts';
+import { formatsFor } from './modalities.ts';
 import { authenticated, HttpError, requireOrigin, type User } from './policy.ts';
 import { body, parse, parsePatch, roundSchema, uuid } from './validation.ts';
 
-const roundFields = 'id,event_id,name,puzzle,format,opens_at,closes_at,video_required,published';
 
 // Every competing write in events.ts takes the event lock first. Check usage
 // only after that lock, so registration/publication cannot race this decision.
@@ -30,11 +30,26 @@ export async function updateRound(eventId: string, roundId: string, user: User, 
     const opensAt = data.opensAt ?? round.opens_at, closesAt = data.closesAt ?? round.closes_at;
     if (new Date(opensAt) >= new Date(closesAt)) throw new HttpError(400, 'Período de rodada inválido.');
     const puzzle = data.puzzle ?? round.puzzle, format = data.format ?? round.format;
-    const scrambles = puzzle !== round.puzzle || format !== round.format ? await generateScrambles(puzzle, format) : round.scrambles;
-    const [updated] = await query(`UPDATE rounds SET name=$1,puzzle=$2,format=$3,opens_at=$4,closes_at=$5,video_required=$6,scrambles=$7::jsonb WHERE id=$8 RETURNING ${roundFields}`, [
+    if (!formatsFor(puzzle).includes(format)) throw new HttpError(400, 'Formato indisponível para esta modalidade.');
+    const advancement = data.advancement === undefined ? round.advancement ?? null : data.advancement;
+    if (Boolean(advancement) !== Boolean(round.previous_round_id)) throw new HttpError(400, 'Apenas rodadas subsequentes exigem um critério de avanço.');
+    if (round.previous_round_id) {
+      const [previous] = await query('SELECT closes_at FROM rounds WHERE id=$1 FOR UPDATE', [round.previous_round_id], db);
+      if (puzzle !== round.puzzle) throw new HttpError(409, 'Não altere a modalidade de uma rodada vinculada à anterior.');
+      if (new Date(opensAt) < new Date(previous.closes_at)) throw new HttpError(400, 'A rodada deve começar após o encerramento da anterior.');
+    }
+    const [next] = await query('SELECT opens_at FROM rounds WHERE previous_round_id=$1 FOR UPDATE', [round.id], db);
+    if (next && puzzle !== round.puzzle) throw new HttpError(409, 'Não altere a modalidade de uma rodada que já tem uma sucessora.');
+    if (next && new Date(closesAt) > new Date(next.opens_at)) throw new HttpError(400, 'A rodada deve terminar antes da abertura da próxima.');
+    if (puzzle !== round.puzzle && (await query('SELECT 1 FROM rounds WHERE event_id=$1 AND puzzle=$2 LIMIT 1', [event.id, puzzle], db)).length) {
+      throw new HttpError(409, 'Já existe uma rodada desta modalidade. Crie uma rodada subsequente e defina o critério de avanço.');
+    }
+    const multiCubeCount = puzzle === '333mbf' ? data.multiCubeCount ?? round.multi_cube_count ?? 2 : 2;
+    const scrambles = puzzle !== round.puzzle || format !== round.format || multiCubeCount !== (round.multi_cube_count ?? 2) ? await generateScrambles(puzzle, format, multiCubeCount) : round.scrambles;
+    const [updated] = await query(`UPDATE rounds SET name=$1,puzzle=$2,format=$3,opens_at=$4,closes_at=$5,video_required=$6,scrambles=$7::jsonb,advancement=$8::jsonb,multi_cube_count=$9 WHERE id=$10 RETURNING ${roundFields}`, [
       data.name ?? round.name, puzzle, format,
       opensAt, closesAt,
-      data.videoRequired ?? round.video_required, JSON.stringify(scrambles), round.id,
+      data.videoRequired ?? round.video_required, JSON.stringify(scrambles), advancement, multiCubeCount, round.id,
     ], db);
     await audit(db, user.id, 'ROUND_UPDATED', round.id, { eventId: event.id, fields: Object.keys(data) });
     return camel(updated);
@@ -48,6 +63,9 @@ export async function deleteRound(eventId: string, roundId: string, user: User) 
     if (!round) throw new HttpError(404, 'Rodada não encontrada.');
     await assertUnusedDraft(event, db);
     if (round.published) throw new HttpError(409, 'Resultados publicados são imutáveis.');
+    if ((await query('SELECT id FROM rounds WHERE previous_round_id=$1 FOR UPDATE', [round.id], db)).length) {
+      throw new HttpError(409, 'Exclua primeiro a rodada subsequente vinculada a esta.');
+    }
     await query('DELETE FROM rounds WHERE event_id=$1 AND id=$2', [event.id, round.id], db);
     await audit(db, user.id, 'ROUND_DELETED', round.id, { eventId: event.id });
     return { removed: true };

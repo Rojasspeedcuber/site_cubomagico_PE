@@ -15,13 +15,14 @@ import {
   Users,
 } from "lucide-react";
 import ParticipantsAdmin from "./ParticipantsAdmin";
-import EventLifecycleTools from "./EventLifecycleTools";
+import EventLifecycleTools, { RoundForm } from "./EventLifecycleTools";
 import MediaUpload from "./MediaUpload";
 import { useSite } from "./AppShell";
 import { api, useApi } from "./api";
 import {
+  advancementLabel,
+  attemptLabel,
   dateLabel,
-  formatTime,
   isoDate,
   localDate,
   safeUrl,
@@ -36,7 +37,7 @@ import {
   PageHeading,
   Status,
 } from "./ui";
-import { puzzleName } from "./EventsView";
+import { formatName, puzzleName } from "../lib/modalities";
 import type { Algorithm, Content, CubeEvent, AdminSubmission, User, OrganizerApplication } from "./types";
 export default function AdminView() {
   const { user, sessionLoading, sessionError, refreshSession } = useSite();
@@ -748,10 +749,11 @@ function ManageEvent({
                       <div>
                         <h3>{round.name}</h3>
                         <p>
-                          {puzzleName[round.puzzle]} ·{" "}
-                          {round.format === "AO5" ? "Ao5" : "Mo3"} · Vídeo{" "}
+                          {puzzleName[round.puzzle]} · Rodada {round.number} ·{" "}
+                          {formatName[round.format]} · Vídeo{" "}
                           {round.videoRequired ? "obrigatório" : "opcional"}
                         </p>
+                        {round.advancement && <p className="caption">{advancementLabel(round.puzzle, round.advancement)}</p>}
                         <p className="caption">
                           Abertura: {dateLabel(round.opensAt)}
                           <br />
@@ -781,8 +783,7 @@ function ManageEvent({
                 <Notice>
                   Os embaralhamentos são gerados no servidor ao criar a rodada.
                   A publicação só é permitida após o encerramento e a revisão de
-                  todos os envios. Rodadas existentes não podem ser alteradas
-                  por esta interface.
+                  todos os envios. A publicação classifica automaticamente os participantes da rodada seguinte.
                 </Notice>
               </section>
             ) : tab === "review" ? (
@@ -827,20 +828,13 @@ function ManageEvent({
                   encerramento. Inscrições sem resultados publicados podem ser
                   removidas após confirmação.
                 </p>
-                {!resource.data.participants?.length ? (
-                  <Empty title="Nenhum participante inscrito" />
-                ) : (
-                  <ParticipantsAdmin
-                    event={resource.data}
-                    onChanged={resource.reload}
-                  />
-                )}
+                <ParticipantsAdmin event={resource.data} onChanged={resource.reload} />
               </section>
             )}
             {adding && (
               <Modal title="Adicionar rodada" onClose={() => setAdding(false)}>
                 <RoundForm
-                  eventId={eventId}
+                  event={resource.data}
                   onSaved={() => {
                     setAdding(false);
                     resource.reload();
@@ -852,82 +846,6 @@ function ManageEvent({
         )
       )}
     </>
-  );
-}
-function RoundForm({
-  eventId,
-  onSaved,
-}: {
-  eventId: string;
-  onSaved: () => void;
-}) {
-  const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-    setBusy(true);
-    const f = new FormData(e.currentTarget);
-    try {
-      await api(`/admin/events/${eventId}/rounds`, "POST", {
-        name: f.get("name"),
-        puzzle: f.get("puzzle"),
-        format: f.get("format"),
-        opensAt: isoDate(String(f.get("opensAt"))),
-        closesAt: isoDate(String(f.get("closesAt"))),
-        videoRequired: f.get("videoRequired") === "on",
-      });
-      onSaved();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form onSubmit={submit}>
-      <label className="field">
-        <span>Nome da rodada</span>
-        <input name="name" required placeholder="Ex.: 3×3 — primeira rodada" />
-      </label>
-      <div className="form-grid">
-        <label className="field">
-          <span>Modalidade</span>
-          <select name="puzzle">
-            <option value="333">Cubo 3×3</option>
-            <option value="222">Cubo 2×2</option>
-            <option value="pyram">Pyraminx</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>Formato</span>
-          <select name="format">
-            <option value="AO5">Ao5 — média de 5</option>
-            <option value="MO3">Mo3 — média de 3</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>Abertura (Pernambuco)</span>
-          <input type="datetime-local" name="opensAt" required />
-        </label>
-        <label className="field">
-          <span>Encerramento (Pernambuco)</span>
-          <input type="datetime-local" name="closesAt" required />
-        </label>
-      </div>
-      <label className="checkbox-row">
-        <input type="checkbox" name="videoRequired" />
-        <span>Exigir vídeo em todos os envios</span>
-      </label>
-      <Notice>
-        Confira as datas antes de criar. A API atual não permite editar ou
-        excluir uma rodada.
-      </Notice>
-      {error && <Notice kind="error">{error}</Notice>}
-      <button className="button primary" disabled={busy}>
-        {busy ? "Gerando embaralhamentos…" : "Criar rodada"}
-      </button>
-    </form>
   );
 }
 function ReviewSubmission({
@@ -975,14 +893,7 @@ function ReviewSubmission({
         {s.attempts.map((a, i) => (
           <span key={i}>
             <small>{i + 1}</small>
-            <code>
-              {a.penalty === "DNF"
-                ? "DNF"
-                : formatTime(
-                    (a.timeCs || 0) + (a.penalty === "PLUS2" ? 200 : 0),
-                  )}
-              {a.penalty === "PLUS2" ? " (+2)" : ""}
-            </code>
+            <code>{attemptLabel(s.puzzle, a)}</code>
           </span>
         ))}
       </div>

@@ -1,3 +1,7 @@
+import { resultKind, type Puzzle } from "../lib/modalities";
+import { resultLabel, type Attempt } from "../lib/scoring";
+import type { Advancement } from "./types";
+
 export function parseTime(value: string): number | null {
   const match = /^(?:(\d+):([0-5]\d)|(\d+))(?:[.,](\d{1,2}))?$/.exec(
     value.trim(),
@@ -14,6 +18,28 @@ export function formatTime(cs: number | null | undefined): string {
   const seconds = Math.floor(cs / 100);
   return `${seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : seconds},${String(cs % 100).padStart(2, "0")}`;
 }
+export function advancementLabel(puzzle: Puzzle, advancement: Advancement): string {
+  if (advancement.type === "RANK") {
+    if (advancement.value === 1) return "Avança quem ficou em primeiro lugar na rodada anterior, incluindo empates.";
+    return `Avançam os ${advancement.value} primeiros da rodada anterior, incluindo empates na última posição elegível.`;
+  }
+  const value = resultKind(puzzle) === "time" ? formatTime(advancement.value) : resultLabel(puzzle, advancement.value);
+  return `Avança quem obtiver um resultado melhor que ${value} na rodada anterior.`;
+}
+
+export function attemptLabel(puzzle: Puzzle, attempt: Attempt): string {
+  if (attempt.penalty === "DNF") return "DNF";
+  if (resultKind(puzzle) === "moves") return resultLabel(puzzle, attempt.moves ?? null);
+  if (resultKind(puzzle) === "multi") {
+    if (attempt.solved === undefined || attempt.attempted === undefined || attempt.timeCs == null) return "DNF";
+    const time = resultLabel("333", attempt.timeCs);
+    return `${attempt.solved}/${attempt.attempted} em ${time}`;
+  }
+  if (attempt.timeCs == null) return "DNF";
+  const penalized = attempt.penalty === "PLUS2";
+  return `${resultLabel(puzzle, attempt.timeCs + (penalized ? 200 : 0))}${penalized ? " (+2)" : ""}`;
+}
+
 export function safeReturnTo(value: string | null, origin: string): string | undefined {
   if (!value?.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(value)) return undefined;
   try {

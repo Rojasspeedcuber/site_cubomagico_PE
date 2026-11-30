@@ -4,13 +4,10 @@ import { useState } from "react";
 import { ArrowRight, CalendarDays, Clock3, Trophy, Users } from "lucide-react";
 import { useApi } from "./api";
 import { dateLabel } from "./frontend-utils";
+import { puzzleName } from "../lib/modalities";
 import { Empty, ErrorBox, Loading, PageHeading, Status } from "./ui";
 import type { CubeEvent } from "./types";
-export const puzzleName: Record<string, string> = {
-  "333": "Cubo 3×3",
-  "222": "Cubo 2×2",
-  pyram: "Pyraminx",
-};
+
 export default function EventsView() {
   const { data, loading, error, reload } = useApi<CubeEvent[]>("/events");
   const [filter, setFilter] = useState("ALL");
@@ -22,7 +19,7 @@ export default function EventsView() {
       <PageHeading
         eyebrow="Pratique com a comunidade"
         title="Campeonatos online"
-        description="Resolva no seu espaço, envie seus tempos e acompanhe os resultados. Cada campeonato tem suas próprias regras e prazos."
+        description="Resolva no seu espaço, envie suas tentativas e acompanhe os resultados. Cada campeonato tem suas próprias regras e prazos."
       >
         <div className="page-heading-icon">
           <Trophy size={42} />
@@ -92,7 +89,7 @@ export default function EventsView() {
                 <div className="puzzle-tags">
                   {Array.from(new Set(event.rounds.map((r) => r.puzzle))).map(
                     (p) => (
-                      <span key={p}>{puzzleName[p] || p}</span>
+                      <span key={p}>{puzzleName[p]}</span>
                     ),
                   )}
                 </div>
@@ -132,7 +129,7 @@ export default function EventsView() {
             [
               "02",
               "Resolva e registre",
-              "Use os embaralhamentos da rodada. Informe os tempos, penalidades e o vídeo solicitado.",
+              "Use os embaralhamentos da rodada. Informe os resultados, penalidades e o vídeo solicitado.",
             ],
             [
               "03",

@@ -19,15 +19,17 @@ export async function exportAccount(actor: User) {
   // Explicit session columns never expose bearer-token hashes or password credentials.
   const sessions = await query('SELECT created_at,expires_at FROM sessions WHERE user_id=$1 ORDER BY created_at',[actor.id],db);
   const participants = await query('SELECT * FROM participants WHERE user_id=$1 ORDER BY event_id',[actor.id],db);
+  const modalities = await query('SELECT event_id,puzzle FROM modality_registrations WHERE user_id=$1 ORDER BY event_id,puzzle',[actor.id],db);
   const registrations = await query('SELECT * FROM registrations WHERE user_id=$1 ORDER BY round_id',[actor.id],db);
   const submissions = await query('SELECT * FROM submissions WHERE user_id=$1 ORDER BY created_at,id',[actor.id],db);
   const videoRequests = await query('SELECT * FROM video_requests WHERE user_id=$1 OR actor_id=$1 ORDER BY created_at',[actor.id],db);
   const events = await query('SELECT * FROM events WHERE owner_id=$1 ORDER BY created_at,id',[actor.id],db);
-  const rounds = await query('SELECT r.* FROM rounds r JOIN events e ON e.id=r.event_id WHERE e.owner_id=$1 ORDER BY r.opens_at,r.id',[actor.id],db);
+  // Export the organizer's rounds without disclosing embargoed scrambles.
+  const rounds = await query("SELECT to_jsonb(r) - 'scrambles' AS round FROM rounds r JOIN events e ON e.id=r.event_id WHERE e.owner_id=$1 ORDER BY r.opens_at,r.id",[actor.id],db);
   const media = await query('SELECT id,kind,mime,bytes,url,created_at FROM media WHERE owner_id=$1 ORDER BY created_at,id',[actor.id],db);
   const audit = await query('SELECT action,target_id,details,created_at FROM audit WHERE actor_id=$1::uuid OR target_id=$1::text ORDER BY id',[actor.id],db);
   const notifications=await query('SELECT id,kind,target_id,event_id,status,attempts,next_attempt_at,last_error,created_at,updated_at,sent_at FROM notification_outbox WHERE user_id=$1 ORDER BY created_at,id',[actor.id],db);
-  return {exportedAt:new Date().toISOString(),version:1,profile,sessions,participants,registrations,submissions,videoRequests,events,rounds,media,audit,notifications};
+  return {exportedAt:new Date().toISOString(),version:1,profile,sessions,participants,modalities,registrations,submissions,videoRequests,events,rounds:rounds.map(row=>row.round),media,audit,notifications};
  });
 }
 export async function deleteAccount(actor: User, payload: unknown) {

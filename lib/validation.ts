@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HttpError } from './policy.ts';
+import { FORMAT_IDS, MULTI_CUBE_MAX, MULTI_CUBE_MIN, PUZZLE_IDS } from './modalities.ts';
 z.config(z.locales.pt());
 export const safeUrl = z.string().max(2048).refine(value => {
  if (!value) return true;
@@ -11,9 +12,20 @@ export const registerSchema = profileSchema.extend({email:z.email().max(254).tra
 export const loginSchema = z.object({email:z.email().max(254).transform(e=>e.toLowerCase()),password:z.string().min(1).max(256)});
 export const eventSchema = z.object({name:text(160).min(2),description:text(20000).default(''),rules:text(20000).default(''),registrationOpen:z.iso.datetime({offset:true}),registrationClose:z.iso.datetime({offset:true})});
 export const eventPatchSchema = eventSchema.partial().extend({status:z.enum(['DRAFT','OPEN','RUNNING','CLOSED']).optional()});
-export const roundSchema = z.object({name:text(160).min(2),puzzle:z.enum(['333','222','pyram']),format:z.enum(['AO5','MO3']),opensAt:z.iso.datetime({offset:true}),closesAt:z.iso.datetime({offset:true}),videoRequired:z.boolean().default(false)});
-export const attemptSchema = z.object({timeCs:z.number().int().positive().max(8640000).nullable(),penalty:z.enum(['NONE','PLUS2','DNF'])}).refine(a=>a.timeCs!==null || a.penalty==='DNF','Tempo obrigatório sem DNF.');
-export const submissionSchema = z.object({attempts:z.array(attemptSchema).min(3).max(5),videoUrl:safeUrl.default('')});
+// Create and PATCH validate compatibility once both the puzzle and the format are known.
+export const roundSchema = z.object({
+ name:text(160).min(2),puzzle:z.enum(PUZZLE_IDS),format:z.enum(FORMAT_IDS),
+ opensAt:z.iso.datetime({offset:true}),closesAt:z.iso.datetime({offset:true}),videoRequired:z.boolean().default(false),
+ advancement:z.object({type:z.enum(['RANK','RESULT']),value:z.number().int().positive().max(2_147_483_647)}).strict().nullable().optional(),
+ multiCubeCount:z.number().int().min(MULTI_CUBE_MIN).max(MULTI_CUBE_MAX).optional(),
+});
+export const attemptSchema = z.object({
+ timeCs:z.number().int().positive().max(8_640_000).nullable().optional(),penalty:z.enum(['NONE','PLUS2','DNF']),
+ moves:z.number().int().min(1).max(80).optional(),
+ solved:z.number().int().min(0).max(MULTI_CUBE_MAX).optional(),
+ attempted:z.number().int().min(MULTI_CUBE_MIN).max(MULTI_CUBE_MAX).optional(),
+}).strict().refine(a => a.timeCs != null || a.moves !== undefined || a.penalty === 'DNF', 'Tempo ou número de movimentos obrigatório sem DNF.');
+export const submissionSchema = z.object({attempts:z.array(attemptSchema).min(1).max(5),videoUrl:safeUrl.default('')});
 export const algorithmSchema = z.object({id:z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/).optional(),name:text(160).min(1),category:z.enum(['F2L','OLL','PLL']),algorithm:text(5000).min(1),variations:z.array(text(5000)).max(50).default([]),orientation:text(5000).default(''),notes:text(10000).default(''),sourceUrl:safeUrl.default(''),sourceName:text(300).default(''),validated:z.boolean().default(false),method:z.literal('CFOP').default('CFOP'),puzzle:z.literal('333').default('333'),arrows:z.string().max(2000).regex(/^(?:[A-Z][a-z]?[0-9]{1,2}->[A-Z][a-z]?[0-9]{1,2}:#[0-9a-fA-F]{6}(?:,(?=[A-Z])|$))*$/,'Setas inválidas.').default(''),imageUrl:z.string().max(300).regex(/^(?:|\/algoritmos\/[a-z0-9-]+\.(?:png|gif))$/,'Figura inválida.').default('')});
 export const contentKeys = ['communityName','communityShortName','logoUrl','history','objectives','meetings','welcome','whatsappUrl','instagramUrl','contactEmail','communityPhotoUrl','communityPhotoAlt','developerBio','developerPhotoUrl','portfolioUrl','githubUrl','linkedinUrl','developerContact'] as const;
 export const contentSchema = z.object(Object.fromEntries(contentKeys.map(key=>[key,key.endsWith('Url') ? safeUrl.optional() : text(30000).optional()])) as Record<typeof contentKeys[number],z.ZodOptional<z.ZodString | typeof safeUrl>>).strict();
