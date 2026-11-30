@@ -2128,6 +2128,11 @@ main:focus {
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 30px;
 }
+.account-main {
+  display: grid;
+  gap: 30px;
+  align-content: start;
+}
 .account-layout > aside {
   align-self: start;
 }

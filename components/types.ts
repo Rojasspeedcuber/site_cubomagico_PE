@@ -6,6 +6,17 @@ export type User = {
   wcaId?: string;
   role: "ADMIN" | "ORGANIZER" | "COMPETITOR";
 };
+export type OrganizerApplication = {
+  id: string;
+  userId: string;
+  displayName?: string;
+  city?: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  revision: number;
+  reason: string;
+  createdAt: string;
+  decidedAt: string | null;
+};
 export type Algorithm = {
   id: string;
   name: string;

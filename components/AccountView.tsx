@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
-import { api } from "./api";
+import { api, useApi } from "./api";
+import type { OrganizerApplication } from "./types";
 import { SignOut, useSite } from "./AppShell";
-import { Loading, Notice, PageHeading } from "./ui";
+import { ErrorBox, Loading, Notice, PageHeading } from "./ui";
 import { safeReturnTo, safeUrl } from "./frontend-utils";
 import { AuthTools } from "./AuthTools";
 import WcaLogin from './WcaLogin';
@@ -58,7 +59,10 @@ export default function AccountView() {
             description="Mantenha seu perfil atualizado para participar dos campeonatos."
           />
           <div className="account-layout">
-            <ProfileForm key={user.id} />
+            <div className="account-main">
+              <ProfileForm key={user.id} />
+              <OrganizerRequest key={`organizer-${user.id}`} role={user.role} />
+            </div>
             <aside className="panel">
               <div className="profile-avatar">
                 {safeUrl(user.photoUrl) ? (
@@ -243,6 +247,30 @@ export default function AccountView() {
       {user && <PrivacyTools onDeleted={refreshSession} />}
     </div>
   );
+}
+function OrganizerRequest({ role }: { role: "ADMIN" | "ORGANIZER" | "COMPETITOR" }) {
+  const resource = useApi<OrganizerApplication | null>("/organizer-application");
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function request() {
+    setBusy(true); setError("");
+    try {
+      await api("/organizer-application", "POST", {});
+      resource.reload();
+    } catch (e) { setError((e as Error).message); resource.reload(); }
+    finally { setBusy(false); }
+  }
+  return <section className="panel">
+    <h2>Organização da comunidade</h2>
+    {resource.loading ? <Loading /> : resource.error ? <ErrorBox message={resource.error} retry={resource.reload} /> : resource.data ? <>
+      <p className="badge">{resource.data.status === "PENDING" ? "Solicitação pendente" : resource.data.status === "APPROVED" ? "Solicitação aprovada" : "Solicitação rejeitada"}</p>
+      {resource.data.reason && <p className="muted">Motivo: {resource.data.reason}</p>}
+      <p className="caption">A solicitação é única. O acesso só é concedido após aprovação pela administração.</p>
+    </> : role === "COMPETITOR" ? <>
+      <p className="muted">Solicite uma vez o papel de organizador. A administração analisará seu pedido antes de liberar o acesso.</p>
+      <button type="button" className="button secondary" disabled={busy} onClick={request}>{busy ? "Enviando…" : "Solicitar acesso de organizador"}</button>
+    </> : <p className="muted">Você já tem acesso à equipe.</p>}
+    {error && <Notice kind="error">{error}</Notice>}
+  </section>;
 }
 function ProfileForm() {
   const { user, refreshSession } = useSite();

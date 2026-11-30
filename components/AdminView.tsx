@@ -37,7 +37,7 @@ import {
   Status,
 } from "./ui";
 import { puzzleName } from "./EventsView";
-import type { Algorithm, Content, CubeEvent, AdminSubmission, User } from "./types";
+import type { Algorithm, Content, CubeEvent, AdminSubmission, User, OrganizerApplication } from "./types";
 export default function AdminView() {
   const { user, sessionLoading, sessionError, refreshSession } = useSite();
   const [tab, setTab] = useState("events");
@@ -73,6 +73,7 @@ export default function AdminView() {
           ["algorithms", "Algoritmos"],
           ["content", "Conteúdo do site"],
           ["users", "Usuários"],
+          ["applications", "Solicitações de organizador"],
           ["audit", "Auditoria"],
         ]
       : []),
@@ -109,6 +110,8 @@ export default function AdminView() {
         <AdminContent />
       ) : tab === "users" ? (
         <AdminUsers />
+      ) : tab === "applications" ? (
+        <AdminOrganizerApplications />
       ) : (
         <AdminAudit />
       )}
@@ -1095,6 +1098,46 @@ function UserRole({ user, onSaved }: { user: User; onSaved: () => void }) {
       {error && <Notice kind="error">{error}</Notice>}
     </form>
   );
+}
+function AdminOrganizerApplications() {
+  const resource = useApi<OrganizerApplication[]>("/admin/organizer-applications");
+  const [busy, setBusy] = useState(""), [error, setError] = useState("");
+  async function decide(application:OrganizerApplication,status:"APPROVED"|"REJECTED",reason="") {
+    if(status==="REJECTED" && !reason.trim()) { setError("Informe o motivo da rejeição."); return; }
+    setBusy(application.id); setError("");
+    try {
+      await api(`/admin/organizer-applications/${application.id}`,"PATCH",{status,reason,expectedRevision: application.revision});
+      resource.reload();
+    } catch(e) { setError(`${(e as Error).message} A lista será atualizada.`); resource.reload(); }
+    finally { setBusy(""); }
+  }
+  const pending=resource.data?.filter(a=>a.status==="PENDING") || [];
+  const history=resource.data?.filter(a=>a.status!=="PENDING") || [];
+  return <section className="panel">
+    <h2>Solicitações de organizador</h2>
+    {error && <Notice kind="error">{error}</Notice>}
+    {resource.loading ? <Loading /> : resource.error ? <ErrorBox message={resource.error} retry={resource.reload} /> : <>
+      <h3>Solicitações pendentes</h3>
+      {pending.length ? pending.map(a=><OrganizerApplicationRow key={a.id} application={a} busy={!!busy} onDecide={decide}/>) : <Empty title="Nenhuma solicitação pendente" />}
+      <h3>Histórico de solicitações</h3>
+      {history.length ? history.map(a=><article className="user-admin-row" key={a.id}>
+        <div><strong>{a.displayName}</strong><small>{a.city || "Cidade não informada"} · {dateLabel(a.createdAt)}</small></div>
+        <p>{a.status==="APPROVED" ? "Aprovada" : "Rejeitada"}{a.reason ? ` — ${a.reason}` : ""}</p>
+      </article>) : <Empty title="Nenhuma decisão registrada" />}
+    </>}
+  </section>;
+}
+function OrganizerApplicationRow({application,busy,onDecide}:{application:OrganizerApplication;busy:boolean;onDecide:(application:OrganizerApplication,status:"APPROVED"|"REJECTED",reason?:string)=>void}) {
+  const [reason,setReason]=useState("");
+  return <article className="review-card">
+    <h4>{application.displayName}</h4>
+    <p className="caption">{application.city || "Cidade não informada"} · {dateLabel(application.createdAt)}<br />ID da conta: <code>{application.userId}</code></p>
+    <label className="field"><span>Motivo da rejeição</span><textarea maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} /></label>
+    <div className="button-row">
+      <button type="button" className="button primary" disabled={busy} onClick={()=>onDecide(application,"APPROVED")}>Aprovar solicitação</button>
+      <button type="button" className="button danger-button" disabled={busy || !reason.trim()} onClick={()=>onDecide(application,"REJECTED",reason)}>Rejeitar solicitação</button>
+    </div>
+  </article>;
 }
 function AdminAudit() {
   const resource = useApi<

@@ -1,5 +1,6 @@
 import * as events from './events.ts';
 import * as management from './management.ts';
+import * as organizerApplications from './organizer-applications.ts';
 import { handleWcaAuth } from './wca-auth.ts';
 import { handleAccountAuth } from './account-auth.ts';
 import { handleEventLifecycle } from './event-lifecycle.ts';
@@ -79,6 +80,11 @@ export async function handleApi(request:Request): Promise<Response> {
     return publicUser(row);
    }));
   }
+  if(path.join('/')==='organizer-application') {
+   const actor=authenticated(user);
+   if(method==='GET') return json(await organizerApplications.myOrganizerApplication(actor));
+   if(method==='POST') return json(await organizerApplications.requestOrganizerRole(actor),201);
+  }
   if(path[0]==='events') {
    if(method==='GET' && path.length===1) return json(await events.listEvents(user));
    if(method==='GET' && path.length===2) return json(await events.getEvent(path[1],user));
@@ -88,8 +94,12 @@ export async function handleApi(request:Request): Promise<Response> {
   }
   if(path[0]==='admin') {
    const actor=authenticated(user);
-   if(['users','audit','algorithms','content'].includes(path[1])) admin(actor);
+   if(['users','audit','algorithms','content','organizer-applications'].includes(path[1])) admin(actor);
    else if(actor.role==='COMPETITOR') throw new HttpError(403,'Acesso restrito a organizadores.');
+   if(path[1]==='organizer-applications') {
+    if(method==='GET' && path.length===2) return json(await organizerApplications.listOrganizerApplications());
+    if(method==='PATCH' && path.length===3) return json(await organizerApplications.decideOrganizerApplication(path[2],actor,await body(request)));
+   }
    if(method==='GET' && path.join('/')==='admin/audit') return json(await management.listAudit());
    if(method==='GET' && path.join('/')==='admin/users') return json(await management.listUsers());
    if(method==='PATCH' && path[1]==='users' && path.length===3) {
