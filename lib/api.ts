@@ -6,6 +6,7 @@ import { handleAccountAuth } from './account-auth.ts';
 import { handleEventLifecycle } from './event-lifecycle.ts';
 import { handleMediaPrivacy } from './privacy.ts';
 import { handleNotifications } from './notifications.ts';
+import { handleTraining, handlePaymentWebhook } from './training.ts';
 import { z } from 'zod';
 import { query, transaction, audit } from './db.ts';
 import { sessionUser, publicUser, hashPassword, verifyPassword, createSession, readToken, tokenHash, sessionCookie, rateLimit } from './auth.ts';
@@ -16,6 +17,7 @@ export async function handleApi(request:Request): Promise<Response> {
  try {
   const path = new URL(request.url).pathname.replace(/^\/api\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
   const method=request.method;
+  if(method==='POST' && path.join('/')==='training/webhook') return json(await handlePaymentWebhook(request));
   if (!['GET','HEAD','OPTIONS'].includes(method)) requireOrigin(request);
   const user = await sessionUser(request);
   if(user && !['GET','HEAD','OPTIONS'].includes(method) && path.join('/')!=='auth/logout') await rateLimit(`writes:${user.id}`,300);
@@ -31,7 +33,10 @@ export async function handleApi(request:Request): Promise<Response> {
   if(lifecycleResponse) return lifecycleResponse;
   if(method==='GET' && path.join('/')==='session') return json(user);
   if(method==='GET' && path.join('/')==='content') return json(await management.getContent());
-  if(method==='GET' && path.join('/')==='algorithms') return json(await management.listAlgorithms(user?.role==='ADMIN'));
+  // Acervo público retirado: a lista de algoritmos fica disponível só para administradores (painel de conteúdo).
+  if(method==='GET' && path.join('/')==='algorithms') return json(await management.listAlgorithms(authenticated(user).role==='ADMIN'));
+  const trainingResponse=await handleTraining(request,user,path);
+  if(trainingResponse) return trainingResponse;
   if(method==='POST' && path[0]==='auth' && path.length===2) {
    if(path[1]==='logout') {
     const token=readToken(request);

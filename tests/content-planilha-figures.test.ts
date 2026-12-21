@@ -14,12 +14,6 @@ test('every case has its spreadsheet figure in public/algoritmos (one file per i
   }
 });
 
-test('the page renders the spreadsheet figure, not the library drawing', () => {
-  const src = readFileSync(new URL('../components/AlgorithmsView.tsx', import.meta.url), 'utf8');
-  assert.match(src, /a\.imageUrl/, 'figure must come from the stored imageUrl, not guessed from the id');
-  assert.doesNotMatch(src, /<CubeDiagram/, 'the library diagram must no longer be used on the list');
-});
-
 test('the stored image path is explicit for every case (no extension guessing)', () => {
   const cat: Array<{ id: string; imageUrl?: string }> = JSON.parse(readFileSync(new URL('../data/algorithms.json', import.meta.url), 'utf8'));
   for (const c of cat) assert.ok(c.imageUrl, `${c.id} needs imageUrl`);

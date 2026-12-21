@@ -20,14 +20,14 @@ test('admin content, algorithm archive, roles and audit use persistent authorize
   assert.equal((await call('content')).data.data.welcome,'Fixture de teste');
   const algorithm={id:algId,name:'Fixture',category:'PLL',algorithm:"R U R'",sourceUrl:'https://example.test/source'};
   assert.equal((await call('admin/algorithms','POST',algorithm,owner.cookie)).status,201);
-  assert.ok(!(await call('algorithms')).data.data.some((a:any)=>a.id===algId),'public catalog must hide unvalidated content');
+  assert.equal((await call('algorithms')).status,401,'public catalog is retired: visitors get no algorithm list');
   assert.ok((await call('algorithms','GET',undefined,owner.cookie)).data.data.some((a:any)=>a.id===algId),'admins can review unpublished cases');
   const updated=await call(`admin/algorithms/${algId}`,'PATCH',{notes:'Revisado',validated:true},owner.cookie);
   assert.equal(updated.status,200);
   assert.equal(updated.data.data.sourceUrl,algorithm.sourceUrl,'partial updates preserve omitted fields');
-  assert.equal((await call('algorithms')).data.data.find((a:any)=>a.id===algId).notes,'Revisado');
+  assert.equal((await call('algorithms','GET',undefined,owner.cookie)).data.data.find((a:any)=>a.id===algId).notes,'Revisado');
   assert.equal((await call(`admin/algorithms/${algId}`,'DELETE',{},owner.cookie)).status,200);
-  assert.ok(!(await call('algorithms')).data.data.some((a:any)=>a.id===algId));
+  assert.ok(!(await call('algorithms','GET',undefined,owner.cookie)).data.data.some((a:any)=>a.id===algId));
   assert.equal((await call(`admin/users/${member.id}`,'PATCH',{role:'ORGANIZER'},member.cookie)).status,403);
   assert.equal((await call(`admin/users/${member.id}`,'PATCH',{role:'ORGANIZER'},owner.cookie)).status,200);
   assert.equal((await call('session','GET',undefined,member.cookie)).data.data.role,'ORGANIZER');

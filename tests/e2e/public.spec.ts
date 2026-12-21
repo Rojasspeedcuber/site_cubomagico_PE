@@ -1,27 +1,27 @@
 import { test, expect } from '@playwright/test';
 
-test('acervo: busca, figuras da planilha e progresso local persistente', async ({ page }) => {
+test('plano de treino: diagnóstico gratuito sem conta e venda desligada sem credenciais', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/algoritmos');
+  await page.goto('/treino');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.locator('img[src^="/algoritmos/"]').first()).toBeVisible({ timeout: 20000 });
-  await expect(page.getByRole('searchbox')).toBeVisible();
-  await page.getByRole('searchbox').fill('OLL caso 1');
-  await expect(page.getByText('OLL caso 1', { exact: true }).first()).toBeVisible();
-  await page.getByRole('searchbox').fill('nenhum-caso-com-este-texto');
-  await expect(page.getByText(/nenhum (algoritmo|caso|resultado)/i).first()).toBeVisible();
-  await page.getByRole('searchbox').fill('');
-  const favorite = page.getByRole('button', { name: /favorit/i }).first();
-  await favorite.click();
-  await page.reload();
-  await expect(page.getByRole('button', { name: /remover.*favorit|desfavoritar/i }).first()).toBeVisible();
+  await page.getByLabel(/Média de 5/).fill('22,5');
+  await page.getByLabel(/OLL conhecidos/).fill('57');
+  await page.getByLabel(/PLL conhecidos/).fill('21');
+  await page.getByRole('button', { name: /Ver meu nível/ }).click();
+  await expect(page.getByText('Nível avançado')).toBeVisible();
+  await expect(page.getByText(/A venda de planos ainda não está ativa/)).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('acervo público retirado: /algoritmos leva ao plano de treino', async ({ page }) => {
+  await page.goto('/algoritmos');
+  await expect(page).toHaveURL(/\/treino$/);
 });
 
 test('navegação pública em tela pequena sem transbordamento', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/algoritmos', '/campeonatos', '/sobre', '/conta']) {
+  for (const path of ['/treino', '/campeonatos', '/sobre', '/conta']) {
     await page.goto(path);
     await expect(page.locator('main')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

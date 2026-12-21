@@ -75,27 +75,6 @@ export function contactHref(value?: string): string | undefined {
     ? `mailto:${email}`
     : undefined;
 }
-export function filterAlgorithms<
-  T extends {
-    name: string;
-    category: string;
-    algorithm: string;
-    notes?: string;
-  },
->(items: T[], query: string, category: string): T[] {
-  const normalize = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
-  return items.filter(
-    (item) =>
-      (category === "ALL" || item.category === category) &&
-      normalize(`${item.name} ${item.algorithm} ${item.notes || ""}`).includes(
-        normalize(query.trim()),
-      ),
-  );
-}
 export function dateLabel(value?: string): string {
   if (!value) return "Data a definir";
   const date = new Date(value);

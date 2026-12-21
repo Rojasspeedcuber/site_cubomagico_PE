@@ -118,8 +118,8 @@ export default function AccountView() {
                 Ele não aparece no perfil público.
               </span>
             </div>
-            <Link href="/algoritmos" className="text-button">
-              Só quero explorar o acervo <ArrowRight size={16} />
+            <Link href="/treino" className="text-button">
+              Ver meu nível de treino <ArrowRight size={16} />
             </Link>
           </div>
           <section className="panel auth-panel">

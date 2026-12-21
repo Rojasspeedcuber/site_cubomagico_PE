@@ -6,7 +6,6 @@ import {
   formatTime,
   safeUrl,
   contactHref,
-  filterAlgorithms,
 } from "../components/frontend-utils";
 
 test("retorno da conta rejeita controles decodificados e destinos externos", () => {
@@ -57,21 +56,4 @@ test("contato aceita e-mail confirmado ou URL segura, sem cabeçalhos injetados"
   );
   assert.equal(contactHref("javascript:alert(1)"), undefined);
   assert.equal(contactHref("a@example.org?bcc=other@example.org"), undefined);
-});
-test("acervo busca sem acentos e filtra categoria", () => {
-  const items = [
-    {
-      id: "a",
-      name: "Permutação T",
-      category: "PLL",
-      algorithm: "R U",
-      notes: "",
-    },
-    { id: "b", name: "Par", category: "F2L", algorithm: "U R", notes: "" },
-  ];
-  assert.deepEqual(
-    filterAlgorithms(items, "permutacao", "PLL").map((x) => x.id),
-    ["a"],
-  );
-  assert.equal(filterAlgorithms(items, "", "OLL").length, 0);
 });

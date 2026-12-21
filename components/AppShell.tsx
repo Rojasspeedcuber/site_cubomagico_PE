@@ -10,7 +10,7 @@ import {
 } from "react";
 import {
   ArrowUpRight,
-  BookOpen,
+  Target,
   ChevronRight,
   Heart,
   Menu,
@@ -41,7 +41,7 @@ const SiteContext = createContext<{
 });
 export const useSite = () => useContext(SiteContext);
 const links = [
-  { href: "/algoritmos", label: "Acervo de algoritmos", icon: BookOpen },
+  { href: "/treino", label: "Plano de treino", icon: Target },
   { href: "/campeonatos", label: "Campeonatos online", icon: Trophy },
   { href: "/sobre", label: "Sobre", icon: Users },
 ];
@@ -113,14 +113,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 key={href}
                 href={href}
                 className={
-                  pathname.startsWith(href) ||
-                  (pathname === "/" && href === "/algoritmos")
+                  pathname.startsWith(href)
                     ? "active"
                     : ""
                 }
                 aria-current={
-                  pathname.startsWith(href) ||
-                  (pathname === "/" && href === "/algoritmos")
+                  pathname.startsWith(href)
                     ? "page"
                     : undefined
                 }
@@ -194,7 +192,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               </p>
             </div>
             <div className="footer-links">
-              <Link href="/algoritmos">Acervo</Link>
+              <Link href="/treino">Plano de treino</Link>
               <Link href="/campeonatos">Campeonatos</Link>
               <Link href="/sobre">A comunidade</Link>
               <Link href="/privacidade">Privacidade e dados</Link>

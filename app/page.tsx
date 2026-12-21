@@ -1,4 +1,4 @@
-import AlgorithmsView from "@/components/AlgorithmsView";
+import { redirect } from "next/navigation";
 export default function Page() {
-  return <AlgorithmsView />;
+  redirect("/treino");
 }

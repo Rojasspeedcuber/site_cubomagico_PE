@@ -33,7 +33,7 @@ export default function AboutView() {
                 <h2>{data.communityName || "Cubo Mágico Pernambuco"}</h2>
                 <p className="large-copy prose">
                   {data.welcome ||
-                    "Este espaço reúne o acervo de algoritmos e os campeonatos online da comunidade. Você pode começar pelo acervo, sem precisar criar uma conta."}
+                    "Este espaço reúne o plano de treino 3×3 e os campeonatos online da comunidade. Você pode descobrir seu nível sem precisar criar uma conta."}
                 </p>
                 <div className="button-row">
                   {safeUrl(data.whatsappUrl) && (

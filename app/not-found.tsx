@@ -5,8 +5,8 @@ export default function NotFound() {
       <p className="eyebrow">404 · Não encontrado</p>
       <h1>Este caminho não leva a uma página.</h1>
       <p>O endereço pode ter mudado ou não existir mais.</p>
-      <Link href="/" className="button primary">
-        Voltar ao acervo
+      <Link href="/treino" className="button primary">
+        Ir para o plano de treino
       </Link>
     </div>
   );

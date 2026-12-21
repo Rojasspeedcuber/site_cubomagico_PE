@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     template: "%s · Cubo PE",
   },
   description:
-    "Acervo de algoritmos, campeonatos online e comunidade de cubo mágico em Pernambuco.",
+    "Plano de treino 3×3 com IA, campeonatos online e comunidade de cubo mágico em Pernambuco.",
 };
 export default function RootLayout({
   children,
