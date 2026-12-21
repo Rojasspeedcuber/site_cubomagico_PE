@@ -39,7 +39,7 @@ const LEVEL_LABEL: Record<Level, string> = {
 // Limiares de média de 5 (segundos) definidos por este projeto como heurística de orientação.
 // Não são normas da WCA nem de nenhuma federação; revisar se a base de usuários mudar.
 const TIERS: { maxAo5: number; level: Level }[] = [
-  { maxAo5: 25, level: 'AVANCADO' },
+  { maxAo5: 15, level: 'AVANCADO' },
   { maxAo5: 60, level: 'INTERMEDIARIO' },
 ];
 

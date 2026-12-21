@@ -3433,3 +3433,12 @@ main:focus {
     transform: none;
   }
 }
+
+/* Formulário do plano de treino: etapas claras com rótulos e dicas. */
+.training-form { display: grid; gap: 1.25rem; margin-bottom: 1.5rem; }
+.training-step { border: 1px solid var(--line, #e2e2e2); border-radius: 12px; padding: 1rem 1.1rem; display: grid; gap: 0.9rem; min-width: 0; }
+.training-step legend { font-weight: 600; padding: 0 0.4rem; display: flex; align-items: center; gap: 0.5rem; }
+.training-step .step-number { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent, #1f3a5f); color: #fff; font-size: 0.85rem; }
+.training-form .field { display: grid; gap: 0.3rem; }
+.training-form .field-label { font-weight: 600; }
+.training-form .field-hint { font-size: 0.9rem; color: var(--muted, #5b6470); line-height: 1.4; }

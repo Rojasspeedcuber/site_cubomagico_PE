@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, CreditCard, Sparkles, Target } from "lucide-react";
@@ -12,7 +12,7 @@ type Status = {
   sellEnabled: boolean;
   generationEnabled: boolean;
   priceCents: number | null;
-  user: { available: number; orders: { id: string; status: string; amountCents: number; createdAt: string; paidAt: string | null }[] } | null;
+  user: { available: number; unlimited?: boolean; orders: { id: string; status: string; amountCents: number; createdAt: string; paidAt: string | null }[] } | null;
 };
 type Diagnosis = {
   level: string;
@@ -78,6 +78,17 @@ function validate(form: Form): string {
   const months = Number(form.months);
   if (!Number.isInteger(months) || months < 0 || months > 600) return "Tempo de prática: informe de 0 a 600 meses.";
   return "";
+}
+
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      {hint && <span className="field-hint">{hint}</span>}
+      {children}
+    </label>
+  );
 }
 
 export default function TrainingView() {
@@ -167,56 +178,65 @@ export default function TrainingView() {
       {paidNotice && <Notice>{paidNotice}</Notice>}
       {error && <ErrorBox message={error} />}
 
-      <form className="panel" onSubmit={diagnose} style={{ display: "grid", gap: "1rem", marginBottom: "1.5rem" }}>
-        <h2 className="subsection-title"><Target size={18} /> Sobre a sua prática</h2>
-        <div className="form-grid">
-          <label className="field">
-            <span>Método que você usa</span>
+      <form className="panel training-form" onSubmit={diagnose} aria-describedby="form-ajuda">
+        <p id="form-ajuda" className="caption">
+          São 8 perguntas, cerca de 2 minutos. Se não souber uma resposta, escolha a opção mais próxima; o diagnóstico considera o que você informar.
+        </p>
+
+        <fieldset className="training-step">
+          <legend><span className="step-number">1</span> Como você resolve hoje?</legend>
+          <Field label="Método" hint="O método é a sequência de etapas que você usa para resolver o cubo.">
             <select value={form.method} onChange={(e) => update("method", e.target.value)}>
-              <option value="INICIANTE">Ainda não sei resolver</option>
-              <option value="CAMADAS">Método por camadas</option>
-              <option value="CFOP_PARCIAL">CFOP parcial</option>
-              <option value="CFOP_COMPLETO">CFOP completo</option>
+              <option value="INICIANTE">Ainda não tenho um método fixo</option>
+              <option value="CAMADAS">Método por camadas (iniciante)</option>
+              <option value="CFOP_PARCIAL">CFOP, mas ainda não domino todas as etapas</option>
+              <option value="CFOP_COMPLETO">CFOP completo (cruz, F2L, OLL e PLL)</option>
             </select>
-          </label>
-          <label className="field">
-            <span>Tempo de prática (meses)</span>
+          </Field>
+          <Field label="Há quantos meses você pratica?" hint="Um número aproximado, de 0 a 600.">
             <input inputMode="numeric" value={form.months} onChange={(e) => update("months", e.target.value)} />
-          </label>
-          <label className="field">
-            <span>Média de 5 (segundos), se já mediu</span>
+          </Field>
+        </fieldset>
+
+        <fieldset className="training-step">
+          <legend><span className="step-number">2</span> Seu desempenho</legend>
+          <Field label="Média de 5 resoluções (em segundos)" hint="Some 5 tempos seguidos, descarte o melhor e o pior, e tire a média dos três restantes. Ex.: 32,5. Deixe em branco se ainda não mediu.">
             <input inputMode="decimal" placeholder="ex.: 32,5" value={form.ao5} onChange={(e) => update("ao5", e.target.value)} />
-          </label>
-          <label className="field">
-            <span>F2L: você encaixa os pares de forma intuitiva?</span>
+          </Field>
+          <Field label="Você encaixa os pares do F2L de forma intuitiva?" hint="F2L é o segundo passo do CFOP: montar os dois primeiros níveis, um canto e uma aresta por vez.">
             <select value={form.f2l} onChange={(e) => update("f2l", e.target.value)}>
               <option value="SIM">Sim, na maioria dos casos</option>
               <option value="PARCIAL">Em parte dos casos</option>
               <option value="NAO">Ainda não</option>
             </select>
-          </label>
-          <label className="field">
-            <span>OLL conhecidos (de 57)</span>
+          </Field>
+        </fieldset>
+
+        <fieldset className="training-step">
+          <legend><span className="step-number">3</span> Casos que você sabe de cor</legend>
+          <Field label="Quantos casos de OLL você sabe?" hint="OLL é a etapa que orienta as peças da última camada. Há 57 casos no total.">
             <input inputMode="numeric" value={form.ollKnown} onChange={(e) => update("ollKnown", e.target.value)} />
-          </label>
-          <label className="field">
-            <span>PLL conhecidos (de 21)</span>
+          </Field>
+          <Field label="Quantos casos de PLL você sabe?" hint="PLL é a etapa que troca as posições das peças da última camada. Há 21 casos no total.">
             <input inputMode="numeric" value={form.pllKnown} onChange={(e) => update("pllKnown", e.target.value)} />
-          </label>
-          <label className="field">
-            <span>Objetivo</span>
+          </Field>
+        </fieldset>
+
+        <fieldset className="training-step">
+          <legend><span className="step-number">4</span> Seu objetivo e sua rotina</legend>
+          <Field label="Qual é o seu objetivo?">
             <select value={form.goal} onChange={(e) => update("goal", e.target.value)}>
               <option value="DIVERSAO">Praticar por diversão</option>
-              <option value="SUB30">Média de 5 abaixo de 30 s</option>
-              <option value="SUB20">Média de 5 abaixo de 20 s</option>
+              <option value="SUB30">Chegar a média de 5 abaixo de 30 s</option>
+              <option value="SUB20">Chegar a média de 5 abaixo de 20 s</option>
               <option value="COMPETIR">Competir em campeonatos</option>
             </select>
-          </label>
-          <label className="field">
-            <span>Horas por semana para treinar</span>
+          </Field>
+          <Field label="Quantas horas por semana você pode treinar?" hint="Considere o tempo efetivo de treino, de 1 a 40 horas.">
             <input inputMode="numeric" value={form.hoursPerWeek} onChange={(e) => update("hoursPerWeek", e.target.value)} />
-          </label>
-        </div>
+          </Field>
+        </fieldset>
+
         <div className="button-row">
           <button className="button primary" disabled={busy}>
             {busy ? "Calculando…" : "Ver meu nível"} <ArrowRight size={16} />
@@ -260,14 +280,17 @@ export default function TrainingView() {
           ) : (
             <div style={{ display: "grid", gap: "0.75rem" }}>
               <p>
-                Planos disponíveis: <strong>{available}</strong>
-                {price && <> · cada plano custa {price}</>}
+                {status.data.user?.unlimited ? (
+                  <>Conta de administrador: <strong>planos ilimitados</strong>, sem consumir crédito.</>
+                ) : (
+                  <>Planos disponíveis: <strong>{available}</strong>{price && <> · cada plano custa {price}</>}</>
+                )}
               </p>
               <div className="button-row">
                 <button className="button secondary" onClick={buy} disabled={busy}>
                   <CreditCard size={16} /> Comprar um plano
                 </button>
-                <button className="button primary" onClick={generate} disabled={busy || available < 1 || !status.data.generationEnabled}>
+                <button className="button primary" onClick={generate} disabled={busy || (!status.data.user?.unlimited && available < 1) || !status.data.generationEnabled}>
                   <Sparkles size={16} /> {busy ? "Gerando…" : "Gerar meu plano"}
                 </button>
               </div>

@@ -13,7 +13,7 @@ test('diagnosis: a beginner method stays at INICIANTE even with a fast average',
 });
 
 test('diagnosis: speed bands map to levels only with full CFOP and knowledge', () => {
-  assert.equal(d({ ao5Seconds: 18 }).level, 'AVANCADO');
+  assert.equal(d({ ao5Seconds: 12 }).level, 'AVANCADO');
   assert.equal(d({ ao5Seconds: 35 }).level, 'INTERMEDIARIO');
   assert.equal(d({ ao5Seconds: 60 }).level, 'INTERMEDIARIO');
   assert.equal(d({ ao5Seconds: 90 }).level, 'INICIANTE');
@@ -74,4 +74,12 @@ test('webhook signature: omits absent fields from the manifest', () => {
   const sig = createHmac('sha256', secret).update(manifest).digest('hex');
   const r = new Request('https://x.test/api/training/webhook', { method: 'POST', headers: { 'x-signature': `ts=${ts},v1=${sig}` } });
   assert.equal(verifyWebhookSignature(r, null, secret), true);
+});
+
+test('diagnosis: bands follow public references (advanced under 15 s, intermediate 15–60 s)', () => {
+  assert.equal(d({ ao5Seconds: 14.9 }).level, 'AVANCADO');
+  assert.equal(d({ ao5Seconds: 15 }).level, 'AVANCADO');
+  assert.equal(d({ ao5Seconds: 15.01 }).level, 'INTERMEDIARIO');
+  assert.equal(d({ ao5Seconds: 60 }).level, 'INTERMEDIARIO');
+  assert.equal(d({ ao5Seconds: 60.01 }).level, 'INICIANTE');
 });

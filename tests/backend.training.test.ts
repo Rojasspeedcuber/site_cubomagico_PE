@@ -62,7 +62,7 @@ test('training: credit is granted only after verified payment, and each credit y
     assert.equal(status.data.data.user.available, 0);
 
     // Sem crédito, a geração é recusada e nada é consumido.
-    const noCredit = await call('training/plans', 'POST', { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 22, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB30', hoursPerWeek: 4 }, cookie);
+    const noCredit = await call('training/plans', 'POST', { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 12, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB30', hoursPerWeek: 4 }, cookie);
     assert.equal(noCredit.status, 402);
 
     // Pedido criado em PENDING; preferência do Mercado Pago com external_reference.
@@ -103,17 +103,17 @@ test('training: credit is granted only after verified payment, and each credit y
 
     // Falha da IA devolve o crédito, sem gerar plano.
     llmMode = 'fail';
-    const failed = await call('training/plans', 'POST', { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 22, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB30', hoursPerWeek: 4 }, cookie);
+    const failed = await call('training/plans', 'POST', { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 12, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB30', hoursPerWeek: 4 }, cookie);
     assert.equal(failed.status, 503);
     assert.equal((await call('training/status', 'GET', undefined, cookie)).data.data.user.available, 1);
 
     // Geração bem-sucedida consome o crédito; a segunda tentativa é recusada.
     llmMode = 'ok';
-    const ok = await call('training/plans', 'POST', { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 22, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB30', hoursPerWeek: 4 }, cookie);
+    const ok = await call('training/plans', 'POST', { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 12, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB30', hoursPerWeek: 4 }, cookie);
     assert.equal(ok.status, 201);
     assert.equal(ok.data.data.plan.title, 'Plano de teste');
     assert.equal(ok.data.data.diagnosis.level, 'AVANCADO');
-    assert.equal((await call('training/plans', 'POST', { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 22, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB30', hoursPerWeek: 4 }, cookie)).status, 402);
+    assert.equal((await call('training/plans', 'POST', { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 12, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB30', hoursPerWeek: 4 }, cookie)).status, 402);
     const mine = await call('training/plans', 'GET', undefined, cookie);
     assert.equal(mine.data.data.length, 1);
 
@@ -121,6 +121,17 @@ test('training: credit is granted only after verified payment, and each credit y
     const other = await call('auth/register', 'POST', { displayName: 'Outro Treino', email: `training-other-${randomUUID()}@example.test`, password: 'long-test-passphrase' });
     userIds.push(other.data.data.id);
     assert.equal((await call('training/plans', 'GET', undefined, other.cookie)).data.data.length, 0);
+
+    // Administrador: gera plano sem crédito, sem limite e sem consumir nada.
+    const admin = await call('auth/register', 'POST', { displayName: 'Admin Treino', email: `training-admin-${randomUUID()}@example.test`, password: 'long-test-passphrase' });
+    userIds.push(admin.data.data.id);
+    await query("UPDATE users SET role='ADMIN' WHERE id=$1", [admin.data.data.id]);
+    const adminStatus = await call('training/status', 'GET', undefined, admin.cookie);
+    assert.equal(adminStatus.data.data.user.unlimited, true);
+    const adminInput = { months: 6, method: 'CFOP_COMPLETO', ao5Seconds: 12, ollKnown: 57, pllKnown: 21, f2l: 'SIM', goal: 'SUB20', hoursPerWeek: 4 };
+    assert.equal((await call('training/plans', 'POST', adminInput, admin.cookie)).status, 201);
+    assert.equal((await call('training/plans', 'POST', adminInput, admin.cookie)).status, 201, 'admin is not limited');
+    assert.equal((await call('training/plans', 'GET', undefined, admin.cookie)).data.data.length, 2);
 
     // Algoritmos públicos foram retirados: visitante não recebe o acervo.
     assert.equal((await call('algorithms')).status, 401);

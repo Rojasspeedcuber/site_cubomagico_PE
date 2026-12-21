@@ -192,17 +192,21 @@ Monte um plano de treino de 4 a 8 semanas adequado ao diagnóstico recebido. Reg
 - Proponha metas mensuráveis nos checkpoints (ex.: média de 5 resoluções, percentual de casos reconhecidos sem pausa).
 - Trabalhe apenas o cubo 3x3.`;
 
+// Administradores geram planos sem limite e sem consumir crédito.
+export const isUnlimited = (user: Pick<User, 'role'>) => user.role === 'ADMIN';
+
 export async function generatePlan(actor: User, payload: unknown) {
   const input: DiagnosisInput = parse(diagnosisInputSchema, payload);
   const config = trainingConfig();
   if (!trainingStatus().generationEnabled) throw new HttpError(503, 'A geração de planos está indisponível no momento.');
 
-  // Reserva um crédito antes da chamada à IA; a SKIP LOCKED impede dois planos com o mesmo crédito.
-  const credit = (await query(
+  // Usuário comum: reserva um crédito antes da chamada à IA; a SKIP LOCKED impede dois planos com o mesmo crédito.
+  const unlimited = isUnlimited(actor);
+  const credit = unlimited ? null : (await query(
     "UPDATE training_credits SET status='RESERVED',updated_at=clock_timestamp() WHERE id=(SELECT id FROM training_credits WHERE user_id=$1 AND status='AVAILABLE' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *",
     [actor.id],
   ))[0];
-  if (!credit) throw new HttpError(402, 'Você não tem plano disponível. Adquira um plano para gerar.');
+  if (!unlimited && !credit) throw new HttpError(402, 'Você não tem plano disponível. Adquira um plano para gerar.');
 
   const diagnosis = diagnose(input);
   try {
@@ -231,14 +235,14 @@ export async function generatePlan(actor: User, payload: unknown) {
     const raw = completion.choices?.[0]?.message?.content;
     const plan = parse(planSchema, JSON.parse(raw || 'null'));
     const saved = await transaction(async db => {
-      await query("UPDATE training_credits SET status='USED',updated_at=clock_timestamp() WHERE id=$1", [credit.id], db);
-      const [row] = await query('INSERT INTO training_plans(user_id,credit_id,input,diagnosis,plan,model) VALUES($1,$2,$3::jsonb,$4::jsonb,$5::jsonb,$6) RETURNING id,created_at', [actor.id, credit.id, JSON.stringify(input), JSON.stringify(diagnosis), JSON.stringify(plan), config.llmModel], db);
+      if (credit) await query("UPDATE training_credits SET status='USED',updated_at=clock_timestamp() WHERE id=$1", [credit.id], db);
+      const [row] = await query('INSERT INTO training_plans(user_id,credit_id,input,diagnosis,plan,model) VALUES($1,$2,$3::jsonb,$4::jsonb,$5::jsonb,$6) RETURNING id,created_at', [actor.id, credit?.id ?? null, JSON.stringify(input), JSON.stringify(diagnosis), JSON.stringify(plan), config.llmModel], db);
       await audit(db, actor.id, 'TRAINING_PLAN_GENERATED', row.id);
       return row;
     });
     return { id: saved.id, createdAt: saved.created_at, diagnosis, plan };
   } catch (error) {
-    await query("UPDATE training_credits SET status='AVAILABLE',updated_at=clock_timestamp() WHERE id=$1 AND status='RESERVED'", [credit.id]);
+    if (credit) await query("UPDATE training_credits SET status='AVAILABLE',updated_at=clock_timestamp() WHERE id=$1 AND status='RESERVED'", [credit.id]);
     if (error instanceof HttpError) throw error;
     console.error('Falha na geração de plano:', error instanceof Error ? error.name : 'erro');
     throw new HttpError(503, 'Não foi possível gerar o plano agora. Seu crédito foi preservado; tente novamente.');
@@ -251,7 +255,7 @@ export async function handleTraining(request: Request, user: User | null, path: 
   const json = (data: unknown, status = 200) => Response.json({ data }, { status, headers: { 'Cache-Control': 'no-store' } });
   const requireUser = () => { if (!user) throw new HttpError(401, 'Entre na sua conta.'); return user; };
   const key = path.join('/');
-  if (method === 'GET' && key === 'training/status') return json({ ...trainingStatus(), user: user ? await creditsFor(user.id) : null });
+  if (method === 'GET' && key === 'training/status') return json({ ...trainingStatus(), user: user ? { ...(await creditsFor(user.id)), unlimited: isUnlimited(user) } : null });
   if (method === 'POST' && key === 'training/diagnosis') return json(diagnose(parse(diagnosisInputSchema, await body(request))));
   if (method === 'POST' && key === 'training/orders') return json(await createOrder(requireUser()), 201);
   if (method === 'POST' && key === 'training/plans') return json(await generatePlan(requireUser(), await body(request)), 201);
